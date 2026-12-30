@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Mandatory registered user profile stored under /users/{userId}. Visible only to the owning user and the verified admin account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email matching request.auth.token.email."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "User first name (2 to 50 characters)."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "User last name (2 to 50 characters)."
+        },
+        "nationalId": {
+          "type": "string",
+          "description": "10-digit national ID code entered at mandatory registration."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Normalized phone number (10 to 15 digits, optional leading +)."
+        },
+        "privacyAccepted": {
+          "type": "boolean",
+          "description": "Explicit user consent for profile and chat review by the administrator."
+        },
+        "totalMessages": {
+          "type": "integer",
+          "description": "Running count of prompts submitted by this user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "firstName",
+        "lastName",
+        "nationalId",
+        "phoneNumber",
+        "privacyAccepted",
+        "totalMessages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Immutable AI conversation and studio prompt record under /users/{userId}/messages/{messageId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Sender role."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["chat", "image", "video_script", "music_lyrics"],
+          "description": "Feature mode used to generate this message."
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text content (1 to 20000 characters)."
+        },
+        "meta": {
+          "type": "string",
+          "description": "Optional short metadata string such as aspect ratio, style, or genre."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "role",
+        "mode",
+        "content",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing mandatory registration details."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Per-user AI conversation and creative studio logs."
+    }
+  }
+}

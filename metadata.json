@@ -1,0 +1,6 @@
+{
+  "name": "Arsham AI",
+  "description": "دستیار هوش مصنوعی فضایی فارسی با چت هوشمند، ساخت تصویر، سناریوی ویدیو، ترانه‌سرایی و پنل مدیریت اختصاصی",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

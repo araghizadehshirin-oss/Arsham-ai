@@ -1,0 +1,135 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Verified admin check using the exact requested Gmail with email_verified enforcement
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email == 'arshamabdolhoseinzadeh@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.firstName is string && data.firstName.size() >= 2 && data.firstName.size() <= 50 &&
+             data.lastName is string && data.lastName.size() >= 2 && data.lastName.size() <= 50 &&
+             data.nationalId is string && data.nationalId.matches('^[0-9]{10}$') &&
+             data.phoneNumber is string && data.phoneNumber.matches('^\\+?[0-9]{10,15}$') &&
+             data.privacyAccepted is bool && data.privacyAccepted == true &&
+             data.totalMessages is int && data.totalMessages >= 0 && data.totalMessages <= 1000000;
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.role is string && (data.role == 'user' || data.role == 'model') &&
+             data.mode is string && (
+               data.mode == 'chat' ||
+               data.mode == 'image' ||
+               data.mode == 'video_script' ||
+               data.mode == 'music_lyrics'
+             ) &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 20000 &&
+             (!('meta' in data) || (data.meta is string && data.meta.size() <= 500));
+    }
+
+    match /users/{userId} {
+      // Only the owning user or the verified admin can fetch a user profile (PII isolation)
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+
+      // Only the verified admin can list all registered users
+      allow list: if isAdmin();
+
+      // Owner creates their own profile with verified email and mandatory registration fields
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().email == request.auth.token.email &&
+                       incoming().keys().hasAll([
+                         'userId', 'email', 'firstName', 'lastName',
+                         'nationalId', 'phoneNumber', 'privacyAccepted',
+                         'totalMessages', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'email', 'firstName', 'lastName',
+                         'nationalId', 'phoneNumber', 'privacyAccepted',
+                         'totalMessages', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().totalMessages == 0 &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      // Action-based update: preserves immutable identity/audit fields
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         (
+                           request.auth.uid == userId &&
+                           incoming().nationalId == existing().nationalId &&
+                           incoming().privacyAccepted == existing().privacyAccepted &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'firstName', 'lastName', 'phoneNumber', 'totalMessages', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'firstName', 'lastName', 'nationalId', 'phoneNumber', 'totalMessages', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Nested chat & creative studio history subcollection
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(messageId) &&
+                      (request.auth.uid == userId || isAdmin());
+
+        allow list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(messageId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'role', 'mode', 'content', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'role', 'mode', 'content', 'meta', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidChatMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(messageId);
+      }
+    }
+  }
+}

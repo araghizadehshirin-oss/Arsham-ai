@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Arsham AI</string>
+    <string name="brand_wordmark">ARSHAM AI</string>
+    <string name="tagline">هوش مصنوعی فضایی فارسی — خلاقیت بی‌مرز در کهکشان دانش</string>
+    <string name="sign_in_google">ورود با حساب گوگل</string>
+    <string name="tab_chat">چت</string>
+    <string name="tab_image">تصویر</string>
+    <string name="tab_studio">ویدیو و آهنگ</string>
+    <string name="tab_admin">مدیریت</string>
+</resources>
